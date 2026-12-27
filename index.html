@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:27-->
+<!--BUILD:28-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v27</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v28</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -111,7 +111,7 @@
       </div>
       <div style="flex:1;min-width:125px;display:flex;flex-direction:column;gap:10px">
         <div class="pot" style="flex:1"><div class="alabel">CASH POT</div><div id="acctCash" class="pval">—</div></div>
-        <div class="pot" style="flex:1"><div class="alabel">BTC POT</div><div id="acctBtc" class="pval">—</div></div>
+        <div class="pot" style="flex:1"><div class="alabel">CRYPTO POT</div><div id="acctBtc" class="pval">—</div></div>
       </div>
     </div>
   </div>
@@ -147,8 +147,8 @@
   <div id="livePanel" style="display:none; padding:4px 14px 12px; font-size:11px; color:var(--muted); line-height:2">
     Worker URL <input type="text" id="cfgUrl" placeholder="https://your-worker.workers.dev" style="width:100%;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px"><br>
     Access token <input type="text" id="cfgTok" placeholder="APP_TOKEN" style="width:60%;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px">
-    &nbsp;BTC qty <input type="number" id="cfgBtc" step="0.00000001" style="width:110px;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px;text-align:right">
-    &nbsp;BTC cost € <input type="number" id="cfgBtcCost" step="0.01" style="width:90px;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px"><br>
+    <br>
+    Crypto holdings <textarea id="cfgCoins" rows="3" placeholder="BTC 0.0021 120&#10;ETH 0.015 40&#10;(coin ποσότητα κόστος€ — μία γραμμή ανά coin)" style="width:100%;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px"></textarea><br>
     <button id="cfgSave" class="primary">Save &amp; go live</button>
     <span id="cfgMsg" style="margin-left:8px"></span>
   </div>
@@ -184,7 +184,7 @@
 "use strict";
 /* ───────────────────────── data ───────────────────────── */
 var GROUPS = {
-  core:{label:"CORE"}, comp:{label:"COMP"}, div:{label:"DIV"}, btc:{label:"BTC"}, cash:{label:"CASH"},
+  core:{label:"CORE"}, comp:{label:"COMP"}, div:{label:"DIV"}, btc:{label:"CRYPTO"}, cash:{label:"CASH"},
   queued:{label:"QUEUED"}, dip:{label:"DIP"}, other:{label:"OTHER"}
 };
 var DEFAULT = [
@@ -554,7 +554,7 @@ function renderMeta(){
   updateAcct(tot,pl);
 }
 var grpFilter="ALL";
-var GROUP_LABELS={core:"Core",comp:"Compounding",div:"Dividend",btc:"BTC",cash:"Cash",queued:"Queued orders",dip:"Dip buys",other:"Other"};
+var GROUP_LABELS={core:"Core",comp:"Compounding",div:"Dividend",btc:"Crypto",cash:"Cash",queued:"Queued orders",dip:"Dip buys",other:"Other"};
 function renderFilterOptions(){
   var sel=document.getElementById("grpFilter"); if(!sel)return;
   var present={}; data.forEach(function(p){present[p.grp]=1;});
@@ -1357,6 +1357,7 @@ var LIVECFG=cfgLoad();
       LIVECFG.url=normUrl(q.get("wu")); LIVECFG.token=q.get("t").trim();
       var _bq=parseFloat(q.get("bq")||""); if(!isNaN(_bq)&&_bq>0)LIVECFG.btcQty=_bq;
       var _bc=parseFloat(q.get("bc")||""); if(!isNaN(_bc)&&_bc>0)LIVECFG.btcCost=_bc;
+      if(q.get("cr")){var _cs=parseCoins(q.get("cr").split(",").join("\n").split(":").join(" ")); if(_cs.length)LIVECFG.coins=_cs;}
       cfgSave(LIVECFG);
       /* deliberately KEEP the params in the URL: "Add to Home Screen" copies the
          current URL, and iOS home-screen apps get their own empty storage — the
@@ -1452,30 +1453,63 @@ function pollT212(){
     })
     .catch(function(e){ liveOK=false; setStatus("live error: "+(e&&e.message||"network"),false); });
 }
-function applyBTC(px){
-  if(!px||!(LIVECFG.btcQty>0))return;
-  var v=LIVECFG.btcQty*px;
-  upsert("BTC",{val:v,pl:v-LIVECFG.btcCost,grp:"btc"});
+/* ── multi-coin crypto sleeve: T212 has NO crypto API — holdings are configured once,
+      pricing is automatic (CoinGecko live, Yahoo via the Worker as fallback) ── */
+var CGIDS={BTC:"bitcoin",ETH:"ethereum",SOL:"solana",XRP:"ripple",ADA:"cardano",DOGE:"dogecoin",LTC:"litecoin",DOT:"polkadot",LINK:"chainlink",AVAX:"avalanche-2",BNB:"binancecoin",TRX:"tron",SHIB:"shiba-inu",UNI:"uniswap",XLM:"stellar",ETC:"ethereum-classic",BCH:"bitcoin-cash",POL:"polygon-ecosystem-token",PEPE:"pepe",NEAR:"near",ATOM:"cosmos",ALGO:"algorand",FIL:"filecoin",AAVE:"aave",ARB:"arbitrum",OP:"optimism",SUI:"sui",TON:"the-open-network"};
+function getCoins(){
+  if(Array.isArray(LIVECFG.coins)&&LIVECFG.coins.length)return LIVECFG.coins;
+  if(LIVECFG.btcQty>0)return [{sym:"BTC",qty:LIVECFG.btcQty,cost:LIVECFG.btcCost||0}];
+  return [];
+}
+function parseCoins(txt){
+  var out=[];
+  String(txt||"").split(/\n+/).forEach(function(line){
+    var a=line.trim().split(/\s+/).filter(Boolean);
+    if(a.length<2)return;
+    var sym=a[0].toUpperCase().replace(/[^A-Z0-9]/g,"");
+    var qty=parseFloat(a[1]), cost=a.length>2?parseFloat(a[2]):0;
+    if(sym&&!isNaN(qty)&&qty>0)out.push({sym:sym,qty:qty,cost:isNaN(cost)?0:cost});
+  });
+  return out;
+}
+function applyCoinPrice(sym,pxEur){
+  var c=getCoins().find(function(x){return x.sym===sym;});
+  if(!c||!(pxEur>0))return;
+  var v=c.qty*pxEur;
+  upsert(sym,{val:v,pl:v-(c.cost||0),grp:"btc",name:sym+" · T212 Crypto"});
   renderMeta(); renderTable(); nebUpdate();
 }
-function pollBTC(){
-  fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur")
-    .then(function(r){return r.json();})
-    .then(function(j){
-      var px=j&&j.bitcoin&&j.bitcoin.eur;
-      if(px) applyBTC(px); else throw new Error("no px");
-    })
-    .catch(function(e){
-      /* CoinGecko unreachable (common on mobile networks) — fall back to the Worker's
-         Yahoo price proxy, which we know is reachable because equity data flows */
-      if(!LIVECFG.url||!LIVECFG.token)return;
-      fetch(normUrl(LIVECFG.url)+"/prices?t="+encodeURIComponent(LIVECFG.token)+"&symbol=BTC-EUR&range=5d")
-        .then(function(r){return r.json();})
-        .then(function(j){
-          var pts=j&&j.points;
-          if(pts&&pts.length) applyBTC(pts[pts.length-1][1]);
-        }).catch(function(_){});
-    });
+function yahooCoinFallback(list){
+  if(!LIVECFG.url||!LIVECFG.token||!list.length)return;
+  list.forEach(function(c){
+    fetch(normUrl(LIVECFG.url)+"/prices?t="+encodeURIComponent(LIVECFG.token)+"&symbol="+encodeURIComponent(c.sym+"-EUR")+"&range=5d")
+      .then(function(r){return r.json();})
+      .then(function(j){var p=j&&j.points; if(p&&p.length)applyCoinPrice(c.sym,p[p.length-1][1]);})
+      .catch(function(_){});
+  });
+}
+function pollCrypto(){
+  var coins=getCoins();
+  var keep={}; coins.forEach(function(c){keep[c.sym]=1;});
+  var before=data.length;
+  data=data.filter(function(p){return p.grp!=="btc"||keep[p.id];});
+  if(data.length!==before){ save(); renderMeta(); renderTable(); nebUpdate(); }
+  if(!coins.length)return;
+  var withId=coins.filter(function(c){return CGIDS[c.sym];});
+  var noId=coins.filter(function(c){return !CGIDS[c.sym];});
+  if(withId.length){
+    fetch("https://api.coingecko.com/api/v3/simple/price?ids="+withId.map(function(c){return CGIDS[c.sym];}).join(",")+"&vs_currencies=eur")
+      .then(function(r){return r.json();})
+      .then(function(j){
+        var missed=[];
+        withId.forEach(function(c){
+          var px=j&&j[CGIDS[c.sym]]&&j[CGIDS[c.sym]].eur;
+          if(px)applyCoinPrice(c.sym,px); else missed.push(c);
+        });
+        yahooCoinFallback(missed.concat(noId));
+      })
+      .catch(function(_){ yahooCoinFallback(coins); });
+  }else yahooCoinFallback(noId);
 }
 /* Live settings panel */
 document.getElementById("liveBtn").addEventListener("click",function(){
@@ -1485,23 +1519,21 @@ document.getElementById("liveBtn").addEventListener("click",function(){
   if(show){
     document.getElementById("cfgUrl").value=LIVECFG.url;
     document.getElementById("cfgTok").value=LIVECFG.token;
-    document.getElementById("cfgBtc").value=LIVECFG.btcQty;
-    document.getElementById("cfgBtcCost").value=LIVECFG.btcCost;
+    document.getElementById("cfgCoins").value=getCoins().map(function(c){return c.sym+" "+c.qty+" "+c.cost;}).join("\n");
   }
 });
 document.getElementById("cfgSave").addEventListener("click",function(){
   LIVECFG.url=normUrl(document.getElementById("cfgUrl").value);
   LIVECFG.token=document.getElementById("cfgTok").value.trim();
-  var q=parseFloat(document.getElementById("cfgBtc").value); if(!isNaN(q)&&q>=0)LIVECFG.btcQty=q;
-  var bc=parseFloat(document.getElementById("cfgBtcCost").value); if(!isNaN(bc)&&bc>=0)LIVECFG.btcCost=bc;
+  LIVECFG.coins=parseCoins(document.getElementById("cfgCoins").value);
   cfgSave(LIVECFG);
   document.getElementById("cfgMsg").textContent="saved — polling…";
-  pollT212(); pollBTC();
+  pollT212(); pollCrypto();
 });
-pollT212(); pollBTC();   /* poll immediately on load — don't wait for the first interval */
+pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=27;
+var BUILD=28;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
@@ -1521,10 +1553,10 @@ function checkUpdate(){
 }
 setInterval(checkUpdate,180000); setTimeout(checkUpdate,15000);
 setInterval(pollT212,30000);
-setInterval(pollBTC,60000);
+setInterval(pollCrypto,60000);
 
 sizeCanvas(); renderMeta(); renderTable(); nebUpdate(); requestAnimationFrame(nebRender);
-pollT212(); pollBTC();
+pollT212(); pollCrypto();
 })();
 </script>
 </body>
