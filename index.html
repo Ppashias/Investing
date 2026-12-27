@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:31-->
+<!--BUILD:32-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v31</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v32</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -299,7 +299,9 @@ function planetTexture(sym,r,c){
 var editing=false;
 /* ── ACCOUNT VALUE hero: totals, today's move, return %, pots, 24h sparkline ── */
 var PIECASH=0;   /* pie cash awaiting execution, from the live feed */
-var ABKEY="tft-nebula-acctbase-v4", HKEY="tft-nebula-hist-v4", DKEY="tft-nebula-daily-v1", RKEY="tft-nebula-range-v1";
+var ABKEY="tft-nebula-acctbase-v4", HKEY="tft-nebula-hist-v4", DKEY="tft-nebula-daily-v1", RKEY="tft-nebula-range-v1", DIKEY="tft-nebula-dailyinv-v1", FKEY2="tft-nebula-fills-v1";
+var INVDAILY=(function(){try{var s=localStorage.getItem(DIKEY);if(s)return JSON.parse(s);}catch(e){}return [];})();
+var XFILLS=(function(){try{var s=localStorage.getItem(FKEY2);if(s)return JSON.parse(s);}catch(e){}return [];})();
 var AB=(function(){try{var s=localStorage.getItem(ABKEY);if(s)return JSON.parse(s);}catch(e){}return{d:"",v:0};})();
 var HIST=(function(){try{var s=localStorage.getItem(HKEY);if(s)return JSON.parse(s);}catch(e){}return[];})();
 var DAILY=(function(){try{var s=localStorage.getItem(DKEY);if(s)return JSON.parse(s);}catch(e){}return[];})();
@@ -406,7 +408,7 @@ function flowsSince(t0){
   return s;
 }
 /* period P/L stat — follows the selected graph range, deposit/withdrawal-adjusted */
-var LASTTOT=0;
+var LASTTOT=0, LASTINV=0;
 function updateRangeStat(){
   var e=document.getElementById("acct24"); if(!e)return;
   var lab=document.getElementById("acct24Label");
@@ -414,23 +416,25 @@ function updateRangeStat(){
   if(RANGE==="1D"){
     labTxt="TODAY P/L";
     var mid=new Date(); mid.setHours(0,0,0,0); t0=mid.getTime();
-    base=(AB&&AB.d===new Date().toDateString())?AB.v:LASTTOT;
+    base=(AB&&AB.d===new Date().toDateString()&&AB.vi!=null)?AB.vi:LASTINV;
   }else{
     labTxt=(RANGE==="YTD"?"YTD":RANGE)+" P/L";
-    var pts=rangePts();
-    if(pts.length){ base=pts[0][1]; t0=pts[0][0]; }
-    else{ base=LASTTOT; t0=Date.now(); }
+    var pts=invRangePts();
+    if(pts.length){ base=pts[0][1]; t0=pts[0][0];
+      if((RANGE==="YTD"||RANGE==="1Y")&&t0>rangeCutoff(RANGE)+5*86400000)labTxt="SINCE 8 AUG P/L";
+    }
+    else{ base=LASTINV; t0=Date.now(); }
   }
   if(lab)lab.textContent=labTxt;
   var er=document.getElementById("acctRor");
   /* if the flow history doesn't reach back to the period start yet, hold off */
-  if(RANGE!=="1D"&&!FLOWS.complete&&(FLOWS.oldest==null||FLOWS.oldest>t0)){
+  if(false){
     e.className="astat fl"; e.textContent="… syncing history (≈1 min)";
     if(er){ er.className="astat fl"; er.textContent="…"; }
     return;
   }
-  var net=flowsSince(t0);
-  var ch=LASTTOT-base-net;
+  var net=netBuysSince(t0);
+  var ch=LASTINV-base-net;
   var denom=base+Math.max(0,net);
   var pctOk=denom>=1, pct=pctOk?100*ch/denom:0;
   e.className="astat "+(Math.abs(ch)<0.005?"fl":(ch>=0?"up":"dn"));
@@ -519,12 +523,15 @@ function updateAcct(tot,pl){
   /* today's move vs the day's first seen total.
      Baseline only anchors on LIVE data (or in pure-manual mode), and upgrades
      itself if it was first seeded from stale local values before the feed woke up. */
+  var invOnly=0; data.forEach(function(p){ if(p.grp!=="cash"&&p.grp!=="queued"&&p.id!=="QUEUED"&&p.id!=="POTS")invOnly+=(p.val||0); });
+  LASTINV=invOnly;
   var day=new Date().toDateString();
   var canBase=(typeof liveOK!=="undefined"&&liveOK)||!(LIVECFG&&LIVECFG.url&&LIVECFG.token);
   if(canBase&&(AB.d!==day||!AB.v||!AB.live)){
-    AB={d:day,v:tot,live:(typeof liveOK!=="undefined"&&liveOK)};
+    AB={d:day,v:tot,vi:invOnly,live:(typeof liveOK!=="undefined"&&liveOK)};
     try{localStorage.setItem(ABKEY,JSON.stringify(AB));}catch(_){}
   }
+  if(canBase&&AB.d===day&&AB.vi==null){AB.vi=invOnly;try{localStorage.setItem(ABKEY,JSON.stringify(AB));}catch(_){}}
   LASTTOT=tot;
   updateRangeStat();   /* also drives RATE OF RETURN — both follow the selected period */
   /* 24h history for the sparkline — one point per minute, live (or manual-mode) totals only */
@@ -543,6 +550,10 @@ function updateAcct(tot,pl){
     else DAILY.push([now,tot,dk]);
     if(DAILY.length>750)DAILY=DAILY.slice(-750);
     try{localStorage.setItem(DKEY,JSON.stringify(DAILY));}catch(_){}
+    if(INVDAILY.length&&INVDAILY[INVDAILY.length-1][2]===dk) INVDAILY[INVDAILY.length-1]=[now,invOnly,dk];
+    else INVDAILY.push([now,invOnly,dk]);
+    if(INVDAILY.length>750)INVDAILY=INVDAILY.slice(-750);
+    try{localStorage.setItem(DIKEY,JSON.stringify(INVDAILY));}catch(_){}
   }
   drawSpark();
 }
@@ -1497,6 +1508,31 @@ var SEED2_T0=1786190400000;
 var SEED2_V=[5380,5370,5370,5370,5365,5275,5248,5070,5069,5057,4996,4923,4848,4802,4801,4759,4750,5761,6002,5946,5929,5830,8491,8439,8434,8438,8481,8472,8473,8310,7804,7793,7754,7723,7769,7770,7569,7565,7479,7106,7146,7141,7142,7142,7141,6883,6861,6833,6860,6860,7761,7649,10952,10894,10562,10455,10569,10561,10529,10451,8607,8574,8613,8614,8615,8638,8613,8606,8570,8507,8507,8478,8483,8421,8298,8077,7565,7548,7546,7559,7239,6890,6860,11251,10641,10246,10258,10219,10289,10150,9555,9045,8498,8053,8056,8014,7635,7476,7194,7197,6978,6752,6744,6556,6388,6312,6151,6492,6906,6805,6947,7002,6999,7003,9693,9744,10177,10158,9917,8537,9418,9317,9309,8941,8559,8490,8503,8444,8384,8266,8213,13679,13740,13782,13763,13741,13865,13874,13922,13936,13924,13942];
 var SEED2_START=SEED2_T0-43200000, SEED2_END=SEED2_T0+(SEED2_V.length-1)*86400000;
 function seed2Daily(){ return SEED2_V.map(function(v,i){ return [SEED2_T0+i*86400000, v]; }); }
+/* ── investment-only P/L engine: value of shares+crypto net of purchases — cash flows irrelevant ── */
+var SEED3_T0=Date.parse("2026-08-08T00:00:00Z");
+var SEED3_V=[3559,3559,4458,4457,4462,4482,4465,4465,4464,4471,4420,4735,4720,4752,4750,4751,4741,4759,4767,4786,4827,4828,4827,4774,4770,4773,4816,4807,4807,4808,4802,4790,4751,4720,4766,4766,4766,4762,4730,4755,4794,4789,4789,4789,4859,4881,4868,4840,4867,4867,4868,4847,4855,4867,4859,4902,4902,4905,4963,4980,4963,4931,4969,4970,4971,4993,4968,4961,4925,4905,4905,4906,4920,4911,4936,4883,4880,4880,4879,4891,4937,4945,4915,4856,4856,4858,4870,4831,4900,4788,4788,4887,4883,5025,5028,5115,5129,5083,5071,5074,5048,4930,5222,5210,5042,5046,5217,5389,5291,5190,5331,5386,5382,5387,5476,5527,5529,5510,5542,6310,6403,6354,6347,6446,6313,6294,6307,6310,6250,6133,6129,6301,6362,6403,6384,6361,6485,6494,6541,6555,6542,6560];
+var SEED3_END=SEED3_T0+(SEED3_V.length-1)*86400000;
+function seed3Daily(){ return SEED3_V.map(function(v,i){ return [SEED3_T0+i*86400000, v]; }); }
+var FILLS_BASE=[[1786119798000,33.6],[1786119807000,67.2],[1786132260000,100],[1786345213000,72],[1786345477000,92.4],[1786345479000,63],[1786345490000,45],[1786345492000,113.4],[1786345496000,113.4],[1786345505000,33],[1786345532000,367],[1787130655000,149.61],[1787130655000,12.67],[1787130704000,35.13],[1787130705000,38.54],[1787130725000,43.54],[1787130855000,11.6],[1787131164000,21.18],[1794027180000,100],[1794211480000,100],[1794989089000,150],[1794989096000,150],[1795325880000,163.3],[1796368560000,146.12],[1796443200000,200.24],[1796489340000,200],[1796496120000,200.25],[1796496180000,200.25],[1796630690000,13.4]];
+function allFills(){ return FILLS_BASE.concat(XFILLS); }
+function netBuysSince(t0){ var s=0; allFills().forEach(function(f){ if(f[0]>t0)s+=f[1]; }); return s; }
+function ordersSync(){
+  if(!LIVECFG.url||!LIVECFG.token)return;
+  fetch(normUrl(LIVECFG.url)+"/orders?t="+encodeURIComponent(LIVECFG.token)+"&limit=50")
+   .then(function(r){return r.json();})
+   .then(function(j){ var items=(j&&j.items)||[]; var maxT=0; allFills().forEach(function(f){ if(f[0]>maxT)maxT=f[0]; });
+     var add=[];
+     items.forEach(function(o){ if(o.order&&o.order.status==="FILLED"&&o.fill){ var ts=Date.parse(o.fill.filledAt||o.order.createdAt);
+       if(ts>maxT){ var w=o.fill.walletImpact||{}; var v=Math.abs(w.netValue!=null?w.netValue:(o.order.filledValue||0));
+         add.push([ts, Math.round(v*(o.order.side==="SELL"?-1:1)*100)/100]); } } });
+     if(add.length){ XFILLS=XFILLS.concat(add); try{localStorage.setItem(FKEY2,JSON.stringify(XFILLS));}catch(_){} updateRangeStat(); } })
+   .catch(function(_){});
+}
+function invRangePts(){
+  var cut=rangeCutoff(RANGE);
+  var rec=INVDAILY.map(function(p){return [p[0],p[1]];}).filter(function(p){return p[0]>SEED3_END+43200000;});
+  return seed3Daily().concat(rec).filter(function(p){return p[0]>=cut;});
+}
 var CRYPTO_LEDGER=[
  {d:"2026-08-07",sym:"BTC",qty:0.00176307,eur:100.00},
  {d:"2026-11-07",sym:"BTC",qty:0.00145587,eur:100.00},
@@ -1578,10 +1614,11 @@ document.getElementById("cfgSave").addEventListener("click",function(){
   document.getElementById("cfgMsg").textContent="saved — polling…";
   pollT212(); pollCrypto();
 });
+ordersSync();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=31;
+var BUILD=32;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
@@ -1602,6 +1639,7 @@ function checkUpdate(){
 setInterval(checkUpdate,180000); setTimeout(checkUpdate,15000);
 setInterval(pollT212,30000);
 setInterval(pollCrypto,60000);
+setInterval(ordersSync,600000);
 
 sizeCanvas(); renderMeta(); renderTable(); nebUpdate(); requestAnimationFrame(nebRender);
 pollT212(); pollCrypto();
