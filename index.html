@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:35-->
+<!--BUILD:36-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v35</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v36</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -441,7 +441,7 @@ function updateRangeStat(){
   var ch=LASTINV-base-net;
   if(PLMODE==="REAL"){ ch=realizedSince(t0); labTxt=labTxt.replace(" P/L"," REALISED"); if(lab)lab.textContent=labTxt; }
   else if(PLMODE==="UNREAL"){ ch=ch-realizedSince(t0); labTxt=labTxt.replace(" P/L"," UNREALISED"); if(lab)lab.textContent=labTxt; }
-  var denom=base+Math.max(0,net);
+  var denom=dietzDenom(t0,base);
   var pctOk=denom>=1, pct=pctOk?100*ch/denom:0;
   e.className="astat "+(Math.abs(ch)<0.005?"fl":(ch>=0?"up":"dn"));
   e.textContent=(ch>=0?"↗ ":"↘ ")+"€"+Math.abs(ch).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1562,6 +1562,13 @@ function realizedEvents(){
   return ev;
 }
 function realizedSince(t0){ var s=0; realizedEvents().forEach(function(e){ if(e[0]>t0)s+=e[1]; }); return s; }
+function dietzDenom(t0,base){
+  /* Modified Dietz denominator: capital weighted by how long it was invested in the period */
+  var now=Date.now(), span=now-t0;
+  if(span<=0)return base;
+  var s=0; allFills().forEach(function(f){ if(f[0]>t0)s+=f[1]*((now-f[0])/span); });
+  return base+s;
+}
 function ordersSync(){
   if(!LIVECFG.url||!LIVECFG.token)return;
   fetch(normUrl(LIVECFG.url)+"/orders?t="+encodeURIComponent(LIVECFG.token)+"&limit=50")
@@ -1664,7 +1671,7 @@ ordersSync();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=35;
+var BUILD=36;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
