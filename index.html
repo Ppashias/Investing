@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:26-->
+<!--BUILD:27-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v26</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v27</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -147,7 +147,8 @@
   <div id="livePanel" style="display:none; padding:4px 14px 12px; font-size:11px; color:var(--muted); line-height:2">
     Worker URL <input type="text" id="cfgUrl" placeholder="https://your-worker.workers.dev" style="width:100%;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px"><br>
     Access token <input type="text" id="cfgTok" placeholder="APP_TOKEN" style="width:60%;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px">
-    &nbsp;BTC qty <input type="number" id="cfgBtc" step="0.00000001" style="width:110px;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px;text-align:right"><br>
+    &nbsp;BTC qty <input type="number" id="cfgBtc" step="0.00000001" style="width:110px;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px;text-align:right">
+    &nbsp;BTC cost € <input type="number" id="cfgBtcCost" step="0.01" style="width:90px;background:#05080f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:11px"><br>
     <button id="cfgSave" class="primary">Save &amp; go live</button>
     <span id="cfgMsg" style="margin-left:8px"></span>
   </div>
@@ -1354,6 +1355,8 @@ var LIVECFG=cfgLoad();
     var q=new URLSearchParams(location.search);
     if(q.get("wu")&&q.get("t")){
       LIVECFG.url=normUrl(q.get("wu")); LIVECFG.token=q.get("t").trim();
+      var _bq=parseFloat(q.get("bq")||""); if(!isNaN(_bq)&&_bq>0)LIVECFG.btcQty=_bq;
+      var _bc=parseFloat(q.get("bc")||""); if(!isNaN(_bc)&&_bc>0)LIVECFG.btcCost=_bc;
       cfgSave(LIVECFG);
       /* deliberately KEEP the params in the URL: "Add to Home Screen" copies the
          current URL, and iOS home-screen apps get their own empty storage — the
@@ -1483,12 +1486,14 @@ document.getElementById("liveBtn").addEventListener("click",function(){
     document.getElementById("cfgUrl").value=LIVECFG.url;
     document.getElementById("cfgTok").value=LIVECFG.token;
     document.getElementById("cfgBtc").value=LIVECFG.btcQty;
+    document.getElementById("cfgBtcCost").value=LIVECFG.btcCost;
   }
 });
 document.getElementById("cfgSave").addEventListener("click",function(){
   LIVECFG.url=normUrl(document.getElementById("cfgUrl").value);
   LIVECFG.token=document.getElementById("cfgTok").value.trim();
   var q=parseFloat(document.getElementById("cfgBtc").value); if(!isNaN(q)&&q>=0)LIVECFG.btcQty=q;
+  var bc=parseFloat(document.getElementById("cfgBtcCost").value); if(!isNaN(bc)&&bc>=0)LIVECFG.btcCost=bc;
   cfgSave(LIVECFG);
   document.getElementById("cfgMsg").textContent="saved — polling…";
   pollT212(); pollBTC();
@@ -1496,7 +1501,7 @@ document.getElementById("cfgSave").addEventListener("click",function(){
 pollT212(); pollBTC();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=26;
+var BUILD=27;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
