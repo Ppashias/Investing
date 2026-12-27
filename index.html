@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:28-->
+<!--BUILD:29-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v28</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v29</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -1458,8 +1458,8 @@ function pollT212(){
 var CGIDS={BTC:"bitcoin",ETH:"ethereum",SOL:"solana",XRP:"ripple",ADA:"cardano",DOGE:"dogecoin",LTC:"litecoin",DOT:"polkadot",LINK:"chainlink",AVAX:"avalanche-2",BNB:"binancecoin",TRX:"tron",SHIB:"shiba-inu",UNI:"uniswap",XLM:"stellar",ETC:"ethereum-classic",BCH:"bitcoin-cash",POL:"polygon-ecosystem-token",PEPE:"pepe",NEAR:"near",ATOM:"cosmos",ALGO:"algorand",FIL:"filecoin",AAVE:"aave",ARB:"arbitrum",OP:"optimism",SUI:"sui",TON:"the-open-network"};
 function getCoins(){
   if(Array.isArray(LIVECFG.coins)&&LIVECFG.coins.length)return LIVECFG.coins;
-  if(LIVECFG.btcQty>0)return [{sym:"BTC",qty:LIVECFG.btcQty,cost:LIVECFG.btcCost||0}];
-  return [];
+  /* real T212 Crypto fills through 5 Dec 2026 (6x BTC, 1x SOL, 1x ETH) — owner-verified screenshots */
+  return [{sym:"BTC",qty:0.01913498,cost:909.66},{sym:"SOL",qty:3.81249,cost:200.25},{sym:"ETH",qty:0.1612772,cost:200.25}];
 }
 function parseCoins(txt){
   var out=[];
@@ -1533,7 +1533,7 @@ document.getElementById("cfgSave").addEventListener("click",function(){
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=28;
+var BUILD=29;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
