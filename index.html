@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:29-->
+<!--BUILD:30-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v29</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v30</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -299,7 +299,7 @@ function planetTexture(sym,r,c){
 var editing=false;
 /* ── ACCOUNT VALUE hero: totals, today's move, return %, pots, 24h sparkline ── */
 var PIECASH=0;   /* pie cash awaiting execution, from the live feed */
-var ABKEY="tft-nebula-acctbase-v3", HKEY="tft-nebula-hist-v3", DKEY="tft-nebula-daily-v1", RKEY="tft-nebula-range-v1";
+var ABKEY="tft-nebula-acctbase-v4", HKEY="tft-nebula-hist-v4", DKEY="tft-nebula-daily-v1", RKEY="tft-nebula-range-v1";
 var AB=(function(){try{var s=localStorage.getItem(ABKEY);if(s)return JSON.parse(s);}catch(e){}return{d:"",v:0};})();
 var HIST=(function(){try{var s=localStorage.getItem(HKEY);if(s)return JSON.parse(s);}catch(e){}return[];})();
 var DAILY=(function(){try{var s=localStorage.getItem(DKEY);if(s)return JSON.parse(s);}catch(e){}return[];})();
@@ -340,7 +340,7 @@ function rangePts(){
       pts=merged;
     }
   }
-  return pts;
+  return pts.map(function(p){return [p[0], p[1]+cryptoCorrection(p[0])];});
 }
 /* ── external cash flows (deposits & withdrawals) — so period stats measure
       PERFORMANCE, not money you moved in or out. Fetched once from the relay's
@@ -424,7 +424,7 @@ function updateRangeStat(){
   if(lab)lab.textContent=labTxt;
   var er=document.getElementById("acctRor");
   /* if the flow history doesn't reach back to the period start yet, hold off */
-  if(RANGE!=="1D"&&!FLOWS.complete&&(FLOWS.oldest==null||FLOWS.oldest>t0)){
+  if(RANGE!=="1D"&&((!CORR_READY&&CRYPTO_LEDGER.length>0)||(!FLOWS.complete&&(FLOWS.oldest==null||FLOWS.oldest>t0)))){
     e.className="astat fl"; e.textContent="… syncing history (≈1 min)";
     if(er){ er.className="astat fl"; er.textContent="…"; }
     return;
@@ -1488,6 +1488,48 @@ function yahooCoinFallback(list){
       .catch(function(_){});
   });
 }
+/* ── crypto ledger (owner-verified fills) + historical series correction ──
+   History valued the crypto sleeve wrong (fixed stale qty, then a 27 Dec jump).
+   corrected(t) = recorded(t) − staleBTC(t) + trueCrypto(t), via Yahoo daily closes. */
+var CRYPTO_LEDGER=[
+ {d:"2026-08-07",sym:"BTC",qty:0.00176307,eur:100.00},
+ {d:"2026-11-07",sym:"BTC",qty:0.00145587,eur:100.00},
+ {d:"2026-11-22",sym:"BTC",qty:0.00301561,eur:163.30},
+ {d:"2026-12-04",sym:"BTC",qty:0.00305186,eur:146.12},
+ {d:"2026-12-05",sym:"BTC",qty:0.00486838,eur:200.24},
+ {d:"2026-12-05",sym:"BTC",qty:0.00498019,eur:200.00},
+ {d:"2026-12-05",sym:"SOL",qty:3.81249,eur:200.25},
+ {d:"2026-12-05",sym:"ETH",qty:0.1612772,eur:200.25}
+];
+var PXS={}, CORR_READY=false, CORRMEMO={};
+var CORR_END=Date.parse("2026-12-27T00:00:00Z");
+var STALE_FROM=Date.parse("2026-08-07T00:00:00Z");
+function pxAt(sym,ms){ var p=PXS[sym]; if(!p||!p.length)return null; var v=null;
+  for(var i=0;i<p.length;i++){ if(p[i][0]<=ms+43200000)v=p[i][1]; else break; } return v; }
+function trueCryptoAt(ms){ var tot=0;
+  for(var i=0;i<CRYPTO_LEDGER.length;i++){ var e=CRYPTO_LEDGER[i];
+    if(Date.parse(e.d+"T12:00:00Z")<=ms+43200000){ var px=pxAt(e.sym,ms); if(px==null)return null; tot+=e.qty*px; } }
+  return tot; }
+function cryptoCorrection(ms){
+  if(!CORR_READY||ms>=CORR_END)return 0;
+  var day=Math.floor(ms/86400000); if(CORRMEMO[day]!==undefined)return CORRMEMO[day];
+  var tc=trueCryptoAt(ms); if(tc==null)return (CORRMEMO[day]=0);
+  var stale=0;
+  if(ms>=STALE_FROM){ var bp=pxAt("BTC",ms); if(bp)stale=0.00176307*bp; }
+  return (CORRMEMO[day]=tc-stale);
+}
+function loadPxSeries(){
+  if(!LIVECFG.url||!LIVECFG.token)return;
+  var done=0, syms=["BTC","SOL","ETH"];
+  syms.forEach(function(s){
+    fetch(normUrl(LIVECFG.url)+"/prices?t="+encodeURIComponent(LIVECFG.token)+"&symbol="+s+"-EUR&range=1y")
+      .then(function(r){return r.json();})
+      .then(function(j){ if(j&&j.points&&j.points.length)PXS[s]=j.points; })
+      .catch(function(_){})
+      .then(function(){ done++; if(done===syms.length){ CORR_READY=true; CORRMEMO={};
+        try{ updateRangeStat(); drawSpark(); }catch(e){} } });
+  });
+}
 function pollCrypto(){
   var coins=getCoins();
   var keep={}; coins.forEach(function(c){keep[c.sym]=1;});
@@ -1530,10 +1572,11 @@ document.getElementById("cfgSave").addEventListener("click",function(){
   document.getElementById("cfgMsg").textContent="saved — polling…";
   pollT212(); pollCrypto();
 });
+loadPxSeries();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=29;
+var BUILD=30;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
