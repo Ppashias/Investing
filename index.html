@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:34-->
+<!--BUILD:35-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v34</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v35</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -108,6 +108,9 @@
         <canvas id="spark"></canvas>
         <div class="rangerow" id="rangeRow">
           <button class="rbtn" data-r="1D">1D</button><button class="rbtn" data-r="1W">1W</button><button class="rbtn" data-r="1M">1M</button><button class="rbtn" data-r="3M">3M</button><button class="rbtn" data-r="1Y">1Y</button><button class="rbtn" data-r="YTD">YTD</button>
+        </div>
+        <div class="rangerow" id="plModeRow" style="margin-top:4px">
+          <button class="rbtn" data-m="ALL">ALL</button><button class="rbtn" data-m="REAL">REALISED</button><button class="rbtn" data-m="UNREAL">UNREALISED</button>
         </div>
       </div>
       <div style="flex:1;min-width:125px;display:flex;flex-direction:column;gap:10px">
@@ -436,6 +439,8 @@ function updateRangeStat(){
   }
   var net=netBuysSince(t0);
   var ch=LASTINV-base-net;
+  if(PLMODE==="REAL"){ ch=realizedSince(t0); labTxt=labTxt.replace(" P/L"," REALISED"); if(lab)lab.textContent=labTxt; }
+  else if(PLMODE==="UNREAL"){ ch=ch-realizedSince(t0); labTxt=labTxt.replace(" P/L"," UNREALISED"); if(lab)lab.textContent=labTxt; }
   var denom=base+Math.max(0,net);
   var pctOk=denom>=1, pct=pctOk?100*ch/denom:0;
   e.className="astat "+(Math.abs(ch)<0.005?"fl":(ch>=0?"up":"dn"));
@@ -503,6 +508,22 @@ function drawSpark(){
       RANGE=b.dataset.r;
       try{localStorage.setItem(RKEY,RANGE);}catch(_){}
       mark(); drawSpark(); updateRangeStat();
+    });
+  });
+  mark();
+})();
+/* realised / unrealised filter for the P/L stat */
+var PMKEY="tft-nebula-plmode-v1";
+var PLMODE=(function(){try{return localStorage.getItem(PMKEY)||"ALL";}catch(e){return "ALL";}})();
+(function(){
+  var row=document.getElementById("plModeRow"); if(!row||!row.querySelectorAll)return;
+  var btns=row.querySelectorAll(".rbtn");
+  function mark(){ btns.forEach(function(b){ b.classList.toggle("sel",b.dataset.m===PLMODE); }); }
+  btns.forEach(function(b){
+    b.addEventListener("click",function(){
+      PLMODE=b.dataset.m;
+      try{localStorage.setItem(PMKEY,PLMODE);}catch(_){}
+      mark(); updateRangeStat();
     });
   });
   mark();
@@ -1524,9 +1545,23 @@ var SEED3_T0=Date.parse("2026-01-01T00:00:00Z");
 var SEED3_V=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1036,0,0,0,0,0,1005,1032,1051,1072,3622,3622,3622,2979,2972,2990,2996,2995,2995,2995,2993,2978,2984,3001,3001,3001,3001,3015,3298,3344,3343,3348,3348,3348,3358,3314,3365,3403,3364,3364,3364,3342,3334,3370,3374,3410,3410,3410,3438,3438,3430,3443,3450,3450,3450,3471,3493,3476,3464,3424,3424,3424,3408,3714,3956,2001,2040,2040,2040,2069,2062,2070,2084,2082,2082,2082,2092,2059,2069,2063,2055,2055,2055,2050,2424,2431,2564,2582,2582,2582,2593,2708,2941,2976,2986,2986,2986,2973,3158,3159,3150,3110,3110,3110,3125,3148,3151,3113,3127,3127,3127,3108,3112,3082,3232,3253,3253,3253,3292,3346,3355,3350,3559,3559,3559,4458,4457,4462,4482,4465,4465,4464,4471,4420,4735,4720,4752,4750,4751,4741,4759,4767,4786,4827,4828,4827,4774,4770,4773,4816,4807,4807,4808,4802,4790,4751,4720,4766,4766,4766,4762,4730,4755,4794,4789,4789,4789,4859,4881,4868,4840,4867,4867,4868,4847,4855,4867,4859,4902,4902,4905,4963,4980,4963,4931,4969,4970,4971,4993,4968,4961,4925,4905,4905,4906,4920,4911,4936,4883,4880,4880,4879,4891,4937,4945,4915,4856,4856,4858,4870,4831,4900,4788,4788,4887,4883,5025,5028,5115,5129,5083,5071,5074,5048,4930,5222,5210,5042,5046,5217,5389,5291,5190,5331,5386,5382,5387,5476,5527,5529,5510,5542,6310,6403,6354,6347,6446,6313,6294,6307,6310,6250,6133,6129,6301,6362,6403,6384,6361,6485,6494,6541,6555,6542,6559];
 var SEED3_END=SEED3_T0+(SEED3_V.length-1)*86400000;
 function seed3Daily(){ return SEED3_V.map(function(v,i){ return [SEED3_T0+i*86400000, v]; }); }
-var FILLS_BASE=[[1775545537000,1000],[1775545618000,45],[1775632538000,15],[1775659856000,-1079.1],[1776064766000,1000],[1776150293000,15],[1776236703000,15],[1776323089000,15],[1776409501000,357.21],[1776409503000,2119.14],[1776409506000,23.78],[1776668703000,-65.84],[1776668713000,-556.49],[1777964698000,226.37],[1777964705000,23.62],[1780988695000,313.43],[1780988706000,38.67],[1781083992000,224.27],[1781083992000,25.73],[1781180526000,-199.29],[1781180526000,-1767.69],[1782803108000,33.1],[1782803113000,315.17],[1782975903000,21.18],[1782976191000,3.82],[1782989625000,109.26],[1782989629000,15.74],[1783419740000,134.65],[1783419740000,15.35],[1783494290000,26.6],[1783494306000,223.4],[1784012700000,164.62],[1784012712000,19.29],[1784012842000,1.09],[1785401378000,123.34],[1785401379000,26.66],[1786119798000,33.6],[1786119807000,67.2],[1786132260000,100],[1786345213000,72],[1786345477000,92.4],[1786345479000,63],[1786345490000,45],[1786345492000,113.4],[1786345496000,113.4],[1786345505000,33],[1786345532000,367],[1787130655000,149.61],[1787130655000,12.67],[1787130704000,35.13],[1787130705000,38.54],[1787130725000,43.54],[1787130855000,11.6],[1787131164000,21.18],[1794027180000,100],[1794211480000,100],[1794989089000,150],[1794989096000,150],[1795325880000,163.3],[1796368560000,146.12],[1796443200000,200.24],[1796489340000,200],[1796496120000,200.25],[1796496180000,200.25],[1796630690000,13.4]];
+var FILLS_BASE=[[1775545537000,1000,"VWCEd_EQ",6.88895012],[1775545618000,45,"VWCEd_EQ",0.31004547],[1775632538000,15,"VWCEd_EQ",0.10107816],[1775659856000,-1079.1,"VWCEd_EQ",-7.30007375],[1776064766000,1000,"VWCEd_EQ",6.76773145],[1776150293000,15,"VWCEd_EQ",0.10054967],[1776236703000,15,"VWCEd_EQ",0.09965453],[1776323089000,15,"VWCEd_EQ",0.09891849],[1776409501000,357.21,"IS3Nd_EQ",8.24736793],[1776409503000,2119.14,"VWCEd_EQ",13.96926341],[1776409506000,23.78,"VWCEd_EQ",0.15677742],[1776668703000,-65.84,"IS3Nd_EQ",-1.50636039],[1776668713000,-556.49,"VWCEd_EQ",-3.6429039],[1777964698000,226.37,"VWCEd_EQ",1.45838165],[1777964705000,23.62,"IS3Nd_EQ",0.52193127],[1780988695000,313.43,"VWCEd_EQ",1.93570899],[1780988706000,38.67,"IS3Nd_EQ",0.81754756],[1781083992000,224.27,"VWCEd_EQ",1.40820042],[1781083992000,25.73,"IS3Nd_EQ",0.5614594],[1781180526000,-199.29,"IS3Nd_EQ",-4.31288954],[1781180526000,-1767.69,"VWCEd_EQ",-11.07158962],[1782803108000,33.1,"IS3Nd_EQ",0.68331957],[1782803113000,315.17,"VWCEd_EQ",1.91267144],[1782975903000,21.18,"VWCEd_EQ",0.12859744],[1782976191000,3.82,"IS3Nd_EQ",0.08087223],[1782989625000,109.26,"VWCEd_EQ",0.66234238],[1782989629000,15.74,"IS3Nd_EQ",0.33330509],[1783419740000,134.65,"VWCEd_EQ",0.81153567],[1783419740000,15.35,"IS3Nd_EQ",0.32358025],[1783494290000,26.6,"IS3Nd_EQ",0.56503175],[1783494306000,223.4,"VWCEd_EQ",1.35640558],[1784012700000,164.62,"VWCEd_EQ",0.99624788],[1784012712000,19.29,"IS3Nd_EQ",0.41562256],[1784012842000,1.09,"IS3Nd_EQ",0.02347064],[1785401378000,123.34,"VWCEd_EQ",0.76466212],[1785401379000,26.66,"IS3Nd_EQ",0.61160816],[1786119798000,33.6,"TSFAd_EQ",0.09268965],[1786119807000,67.2,"MHLd_EQ",0.18924246],[1786132260000,100,"BTC",0.00176307],[1786345213000,72,"RENa_EQ",2.3076923],[1786345477000,92.4,"ABEAd_EQ",0.29956232],[1786345479000,63,"JNJd_EQ",0.28006223],[1786345490000,45,"4AB1d_EQ",0.21037868],[1786345492000,113.4,"3V64d_EQ",0.36057233],[1786345496000,113.4,"MSFd_EQ",0.26213592],[1786345505000,33,"IS3Nd_EQ",0.7082913],[1786345532000,367,"VWCEd_EQ",2.17752462],[1787130655000,149.61,"VWCEd_EQ",0.89715759],[1787130655000,12.67,"IS3Nd_EQ",0.2718709],[1787130704000,35.13,"ABEAd_EQ",0.11882293],[1787130705000,38.54,"3V64d_EQ",0.1224853],[1787130725000,43.54,"MSFd_EQ",0.10542372],[1787130855000,11.6,"TSFAd_EQ",0.03231197],[1787131164000,21.18,"MHLd_EQ",0.058323],[1794027180000,100,"BTC",0.00145587],[1794211480000,100,"ABEAd_EQ",0.39146604],[1794989089000,150,"VWCEd_EQ",0.89884947],[1794989096000,150,"ABEAd_EQ",0.58309037],[1795325880000,163.3,"BTC",0.00301561],[1796368560000,146.12,"BTC",0.00305186],[1796443200000,200.24,"BTC",0.00486838],[1796489340000,200,"BTC",0.00498019],[1796496120000,200.25,"SOL",3.81249],[1796496180000,200.25,"ETH",0.1612772],[1796630690000,13.4,"ABEAd_EQ",0.05059467]];
 function allFills(){ return FILLS_BASE.concat(XFILLS); }
 function netBuysSince(t0){ var s=0; allFills().forEach(function(f){ if(f[0]>t0)s+=f[1]; }); return s; }
+function realizedEvents(){
+  var pos={}, ev=[];
+  var fs=allFills().slice().sort(function(a,b){return a[0]-b[0];});
+  fs.forEach(function(f){
+    var tk=f[2]||"?", q=(f[3]!=null?f[3]:0), eur=f[1];
+    var p=pos[tk]||(pos[tk]={q:0,c:0});
+    if(q>=0){ p.q+=q; p.c+=eur; }
+    else{ var sold=-q; var avg=p.q>1e-12?p.c/p.q:0; var cost=sold*avg;
+      ev.push([f[0], (-eur)-cost]);
+      p.q-=sold; p.c-=cost; if(p.q<1e-9){p.q=0; p.c=Math.max(0,p.c);} }
+  });
+  return ev;
+}
+function realizedSince(t0){ var s=0; realizedEvents().forEach(function(e){ if(e[0]>t0)s+=e[1]; }); return s; }
 function ordersSync(){
   if(!LIVECFG.url||!LIVECFG.token)return;
   fetch(normUrl(LIVECFG.url)+"/orders?t="+encodeURIComponent(LIVECFG.token)+"&limit=50")
@@ -1535,7 +1570,7 @@ function ordersSync(){
      var add=[];
      items.forEach(function(o){ if(o.order&&o.order.status==="FILLED"&&o.fill){ var ts=Date.parse(o.fill.filledAt||o.order.createdAt);
        if(ts>maxT){ var w=o.fill.walletImpact||{}; var v=Math.abs(w.netValue!=null?w.netValue:(o.order.filledValue||0));
-         add.push([ts, Math.round(v*(o.order.side==="SELL"?-1:1)*100)/100]); } } });
+         add.push([ts, Math.round(v*(o.order.side==="SELL"?-1:1)*100)/100, o.order.ticker, o.fill.quantity]); } } });
      if(add.length){ XFILLS=XFILLS.concat(add); try{localStorage.setItem(FKEY2,JSON.stringify(XFILLS));}catch(_){} updateRangeStat(); } })
    .catch(function(_){});
 }
@@ -1629,7 +1664,7 @@ ordersSync();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=34;
+var BUILD=35;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
