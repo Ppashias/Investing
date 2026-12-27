@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:30-->
+<!--BUILD:31-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v30</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v31</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -330,9 +330,9 @@ function rangePts(){
   var pts;
   if(RANGE==="1D") pts=HIST.filter(function(p){return p[0]>=cut;});
   else{
-    var rec=DAILY.map(function(p){return [p[0],p[1]];});
-    var firstRec=rec.length?rec[0][0]-43200000:Infinity;
-    pts=seedDaily().filter(function(p){return p[0]<firstRec;}).concat(rec)
+    var rec=DAILY.map(function(p){return [p[0],p[1]];}).filter(function(p){return p[0]>SEED2_END+43200000;});
+    pts=seedDaily().filter(function(p){return p[0]<SEED2_START;})
+        .concat(seed2Daily()).concat(rec)
         .filter(function(p){return p[0]>=cut;});
     if(pts.length<2){
       var merged=pts.concat(HIST.filter(function(p){return p[0]>=cut;}));
@@ -424,7 +424,7 @@ function updateRangeStat(){
   if(lab)lab.textContent=labTxt;
   var er=document.getElementById("acctRor");
   /* if the flow history doesn't reach back to the period start yet, hold off */
-  if(RANGE!=="1D"&&((!CORR_READY&&CRYPTO_LEDGER.length>0)||(!FLOWS.complete&&(FLOWS.oldest==null||FLOWS.oldest>t0)))){
+  if(RANGE!=="1D"&&!FLOWS.complete&&(FLOWS.oldest==null||FLOWS.oldest>t0)){
     e.className="astat fl"; e.textContent="… syncing history (≈1 min)";
     if(er){ er.className="astat fl"; er.textContent="…"; }
     return;
@@ -1491,6 +1491,12 @@ function yahooCoinFallback(list){
 /* ── crypto ledger (owner-verified fills) + historical series correction ──
    History valued the crypto sleeve wrong (fixed stale qty, then a 27 Dec jump).
    corrected(t) = recorded(t) − staleBTC(t) + trueCrypto(t), via Yahoo daily closes. */
+/* ── SEED2: authoritative daily account values 8 Aug–27 Dec 2026, reconstructed 28 Dec
+   from T212 fills + transactions + Yahoo closes (verified within €5 of live) ── */
+var SEED2_T0=1786190400000;
+var SEED2_V=[5380,5370,5370,5370,5365,5275,5248,5070,5069,5057,4996,4923,4848,4802,4801,4759,4750,5761,6002,5946,5929,5830,8491,8439,8434,8438,8481,8472,8473,8310,7804,7793,7754,7723,7769,7770,7569,7565,7479,7106,7146,7141,7142,7142,7141,6883,6861,6833,6860,6860,7761,7649,10952,10894,10562,10455,10569,10561,10529,10451,8607,8574,8613,8614,8615,8638,8613,8606,8570,8507,8507,8478,8483,8421,8298,8077,7565,7548,7546,7559,7239,6890,6860,11251,10641,10246,10258,10219,10289,10150,9555,9045,8498,8053,8056,8014,7635,7476,7194,7197,6978,6752,6744,6556,6388,6312,6151,6492,6906,6805,6947,7002,6999,7003,9693,9744,10177,10158,9917,8537,9418,9317,9309,8941,8559,8490,8503,8444,8384,8266,8213,13679,13740,13782,13763,13741,13865,13874,13922,13936,13924,13942];
+var SEED2_START=SEED2_T0-43200000, SEED2_END=SEED2_T0+(SEED2_V.length-1)*86400000;
+function seed2Daily(){ return SEED2_V.map(function(v,i){ return [SEED2_T0+i*86400000, v]; }); }
 var CRYPTO_LEDGER=[
  {d:"2026-08-07",sym:"BTC",qty:0.00176307,eur:100.00},
  {d:"2026-11-07",sym:"BTC",qty:0.00145587,eur:100.00},
@@ -1572,11 +1578,10 @@ document.getElementById("cfgSave").addEventListener("click",function(){
   document.getElementById("cfgMsg").textContent="saved — polling…";
   pollT212(); pollCrypto();
 });
-loadPxSeries();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=30;
+var BUILD=31;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
