@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Nebula">
 <meta name="theme-color" content="#05080f">
 <title>Portfolio Nebula — Final Trade style</title>
-<!--BUILD:32-->
+<!--BUILD:33-->
 <style>
   :root{
     color-scheme:dark;
@@ -88,7 +88,7 @@
 <body>
 
 <div class="topline">
-  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v32</span></div>
+  <div class="brand">Portfolio<em>Nebula</em> <span id="liveStatus" style="font-size:9px;color:var(--dim);font-weight:400">manual</span> <span style="font-size:9px;color:var(--dim);font-weight:400">v33</span></div>
   <div class="tot"><b id="total">—</b> <span id="delta"></span></div>
 </div>
 
@@ -104,6 +104,7 @@
       <div class="pot" style="flex:1.5;min-width:175px">
         <div class="alabel">INVESTMENTS</div>
         <div id="acctInv" class="pval">—</div>
+        <div id="invRet" class="alabel" style="margin-top:3px">—</div>
         <canvas id="spark"></canvas>
         <div class="rangerow" id="rangeRow">
           <button class="rbtn" data-r="1D">1D</button><button class="rbtn" data-r="1W">1W</button><button class="rbtn" data-r="1M">1M</button><button class="rbtn" data-r="3M">3M</button><button class="rbtn" data-r="1Y">1Y</button><button class="rbtn" data-r="YTD">YTD</button>
@@ -111,7 +112,7 @@
       </div>
       <div style="flex:1;min-width:125px;display:flex;flex-direction:column;gap:10px">
         <div class="pot" style="flex:1"><div class="alabel">CASH POT</div><div id="acctCash" class="pval">—</div></div>
-        <div class="pot" style="flex:1"><div class="alabel">CRYPTO POT</div><div id="acctBtc" class="pval">—</div></div>
+        <div class="pot" style="flex:1"><div class="alabel">CRYPTO POT</div><div id="acctBtc" class="pval">—</div><div id="cryRet" class="alabel" style="margin-top:3px">—</div></div>
       </div>
     </div>
   </div>
@@ -520,6 +521,16 @@ function updateAcct(tot,pl){
     (PIECASH>0.01?' <span class="tag">incl. '+fmt2(PIECASH)+' queued</span>':"");
   if(e=document.getElementById("acctCash")) e.textContent=fmt2(cash);
   if(e=document.getElementById("acctBtc")) e.textContent=fmt2(btc);
+  /* T212-style RETURN lines: unrealized P/L on current holdings since purchase */
+  var eqPl=0,crPl=0;
+  data.forEach(function(p){ if(p.grp==="btc")crPl+=(p.pl||0); else if(p.grp!=="cash"&&p.grp!=="queued"&&p.id!=="QUEUED"&&p.id!=="POTS")eqPl+=(p.pl||0); });
+  var eqCost=(inv-PIECASH)-eqPl, crCost=btc-crPl;
+  if(e=document.getElementById("invRet")){ var pq=eqCost>=1?100*eqPl/eqCost:0;
+    e.textContent="RETURN "+(eqPl>=0?"+€":"−€")+Math.abs(eqPl).toFixed(2)+" ("+(pq>=0?"+":"−")+Math.abs(pq).toFixed(2)+"%)";
+    e.className="astat "+(eqPl>=0?"up":"dn"); e.style.fontSize="11px"; e.style.marginTop="3px"; }
+  if(e=document.getElementById("cryRet")){ var pc=crCost>=1?100*crPl/crCost:0;
+    e.textContent="RETURN "+(crPl>=0?"+€":"−€")+Math.abs(crPl).toFixed(2)+" ("+(pc>=0?"+":"−")+Math.abs(pc).toFixed(2)+"%)";
+    e.className="astat "+(crPl>=0?"up":"dn"); e.style.fontSize="11px"; e.style.marginTop="3px"; }
   /* today's move vs the day's first seen total.
      Baseline only anchors on LIVE data (or in pure-manual mode), and upgrades
      itself if it was first seeded from stale local values before the feed woke up. */
@@ -1618,7 +1629,7 @@ ordersSync();
 pollT212(); pollCrypto();   /* poll immediately on load — don't wait for the first interval */
 setTimeout(flowsRefreshHead,2000); setTimeout(flowsBackfill,8000);
 /* self-updater: check the server copy every 3 min; offer one-tap refresh when newer */
-var BUILD=32;
+var BUILD=33;
 function checkUpdate(){
   if(typeof location==="undefined")return;
   fetch(location.pathname+"?upd="+Date.now(),{cache:"no-store"})
